@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Script Engine</string>
+    <string name="accessibility_description">
+        自动化脚本执行服务，允许 JavaScript 脚本执行点击、滑动等操作。
+        请授予此权限以使用自动化功能。
+    </string>
+</resources>

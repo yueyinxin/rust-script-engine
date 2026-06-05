@@ -1,0 +1,15 @@
+[target.aarch64-linux-android]
+ar = "D:/workspace/android-ndk/android-ndk-r26/toolchains/llvm/prebuilt/windows-x86_64/bin/llvm-ar.exe"
+linker = "D:/workspace/android-ndk/android-ndk-r26/toolchains/llvm/prebuilt/windows-x86_64/bin/aarch64-linux-android21-clang.cmd"
+
+[target.armv7-linux-androideabi]
+ar = "D:/workspace/android-ndk/android-ndk-r26/toolchains/llvm/prebuilt/windows-x86_64/bin/llvm-ar.exe"
+linker = "D:/workspace/android-ndk/android-ndk-r26/toolchains/llvm/prebuilt/windows-x86_64/bin/armv7a-linux-androideabi21-clang.cmd"
+
+[target.x86_64-linux-android]
+ar = "D:/workspace/android-ndk/android-ndk-r26/toolchains/llvm/prebuilt/windows-x86_64/bin/llvm-ar.exe"
+linker = "D:/workspace/android-ndk/android-ndk-r26/toolchains/llvm/prebuilt/windows-x86_64/bin/x86_64-linux-android21-clang.cmd"
+
+[env]
+CC = "D:/workspace/android-ndk/android-ndk-r26/toolchains/llvm/prebuilt/windows-x86_64/bin/clang.exe"
+CXX = "D:/workspace/android-ndk/android-ndk-r26/toolchains/llvm/prebuilt/windows-x86_64/bin/clang++.exe"

@@ -1,0 +1,35 @@
+# === Toolchains (not source code) ===
+android-ndk/
+android-sdk/
+gradle/
+gradle.zip
+
+# === Rust build output ===
+rust-script-engine/rust/target/
+
+# === Android build output ===
+rust-script-engine/android/app/build/
+rust-script-engine/android/app/build2/
+rust-script-engine/android/.gradle/
+
+# === Local config (machine-specific paths) ===
+rust-script-engine/android/local.properties
+
+# === Large binary / non-source files ===
+rust-script-engine/yolov8n.onnx
+rust-script-engine/screen3.png
+
+# === OS generated files ===
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# === IDE ===
+.idea/
+*.iml
+.vscode/
+*.swp
+*.swo
+
+# === Claude Code ===
+.claude/
