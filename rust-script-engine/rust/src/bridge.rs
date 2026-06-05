@@ -145,10 +145,11 @@ impl JsApi {
 
         let find_color = Function::new(
             ctx.clone(),
-            |color: String, x1: i32, y1: i32, x2: i32, y2: i32| -> String {
+            |color: String, x1: i32, y1: i32, x2: i32, y2: i32, tolerance: Option<i32>| -> String {
+                let tol = tolerance.unwrap_or(10);
                 let params = format!(
-                    "{{\"color\":\"{}\",\"x1\":{},\"y1\":{},\"x2\":{},\"y2\":{}}}",
-                    color, x1, y1, x2, y2
+                    "{{\"color\":\"{}\",\"x1\":{},\"y1\":{},\"x2\":{},\"y2\":{},\"tolerance\":{}}}",
+                    color, x1, y1, x2, y2, tol
                 );
                 call_android("findColor", &params).unwrap_or_else(|_| "null".to_string())
             },
@@ -157,15 +158,32 @@ impl JsApi {
 
         let find_multi_color = Function::new(
             ctx.clone(),
-            |first_color: String, colors: String| -> String {
+            |first_color: String, colors: String, tolerance: Option<i32>| -> String {
+                let tol = tolerance.unwrap_or(10);
                 let params = format!(
-                    "{{\"firstColor\":\"{}\",\"colors\":{}}}",
-                    first_color, colors
+                    "{{\"firstColor\":\"{}\",\"colors\":{},\"tolerance\":{}}}",
+                    first_color, colors, tol
                 );
                 call_android("findMultiColor", &params).unwrap_or_else(|_| "null".to_string())
             },
         )?;
         globals.set("findMultiColor", find_multi_color.clone())?;
+
+        // ===== 找图 =====
+
+        let find_image = Function::new(
+            ctx.clone(),
+            |path: String, x1: i32, y1: i32, x2: i32, y2: i32, threshold: Option<f64>| -> String {
+                let thr = threshold.unwrap_or(0.9);
+                let params = format!(
+                    "{{\"path\":\"{}\",\"x1\":{},\"y1\":{},\"x2\":{},\"y2\":{},\"threshold\":{:.2}}}",
+                    path.replace('\\', "\\\\").replace('"', "\\\""),
+                    x1, y1, x2, y2, thr
+                );
+                call_android("findImage", &params).unwrap_or_else(|_| "null".to_string())
+            },
+        )?;
+        globals.set("findImage", find_image.clone())?;
 
         // ===== YOLO =====
 
@@ -187,6 +205,7 @@ impl JsApi {
         api.set("getColor", get_color)?;
         api.set("findColor", find_color)?;
         api.set("findMultiColor", find_multi_color)?;
+        api.set("findImage", find_image)?;
         api.set("detect", detect)?;
         globals.set("api", api)?;
 

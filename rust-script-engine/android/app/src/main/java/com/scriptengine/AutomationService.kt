@@ -5,6 +5,7 @@ import android.accessibilityservice.GestureDescription
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Path
 import android.graphics.Rect
@@ -25,6 +26,7 @@ class AutomationService : AccessibilityService() {
 
     companion object {
         private const val TAG = "AutomationService"
+        private const val DEFAULT_COLOR_TOLERANCE = 10
         private var instance: AutomationService? = null
 
         var cachedScreenshot: Bitmap? = null
@@ -156,7 +158,17 @@ class AutomationService : AccessibilityService() {
             return String.format("#%06X", 0xFFFFFF and pixel)
         }
 
-        fun findColor(colorHex: String, x1: Int, y1: Int, x2: Int, y2: Int): String? {
+        /**
+         * 判断两个颜色是否在容差范围内相似
+         * @param tolerance RGB 各通道允许的最大偏差（默认 10）
+         */
+        private fun colorSimilar(c1: Int, c2: Int, tolerance: Int): Boolean {
+            return Math.abs(Color.red(c1) - Color.red(c2)) <= tolerance &&
+                   Math.abs(Color.green(c1) - Color.green(c2)) <= tolerance &&
+                   Math.abs(Color.blue(c1) - Color.blue(c2)) <= tolerance
+        }
+
+        fun findColor(colorHex: String, x1: Int, y1: Int, x2: Int, y2: Int, tolerance: Int = DEFAULT_COLOR_TOLERANCE): String? {
             val bitmap = cachedScreenshot ?: return null
             val targetColor = Color.parseColor(colorHex)
 
@@ -174,7 +186,7 @@ class AutomationService : AccessibilityService() {
 
             for (dy in 0 until h) {
                 for (dx in 0 until w) {
-                    if (pixels[dy * w + dx] == targetColor) {
+                    if (colorSimilar(pixels[dy * w + dx], targetColor, tolerance)) {
                         return """{"x":${startX + dx},"y":${startY + dy}}"""
                     }
                 }
@@ -182,7 +194,7 @@ class AutomationService : AccessibilityService() {
             return null
         }
 
-        fun findMultiColor(firstColorHex: String, colorsJson: String): String? {
+        fun findMultiColor(firstColorHex: String, colorsJson: String, tolerance: Int = DEFAULT_COLOR_TOLERANCE, step: Int = 1): String? {
             val bitmap = cachedScreenshot ?: return null
             val firstColor = Color.parseColor(firstColorHex)
 
@@ -204,13 +216,13 @@ class AutomationService : AccessibilityService() {
             val pixels = IntArray(w * h)
             bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
 
-            for (y in 0 until h step 2) {
-                for (x in 0 until w step 2) {
-                    if (pixels[y * w + x] == firstColor) {
+            for (y in 0 until h step step) {
+                for (x in 0 until w step step) {
+                    if (colorSimilar(pixels[y * w + x], firstColor, tolerance)) {
                         var allMatch = true
                         for ((dx, dy, expectedColor) in offsets) {
                             val px = x + dx; val py = y + dy
-                            if (px < 0 || px >= w || py < 0 || py >= h || pixels[py * w + px] != expectedColor) {
+                            if (px < 0 || px >= w || py < 0 || py >= h || !colorSimilar(pixels[py * w + px], expectedColor, tolerance)) {
                                 allMatch = false; break
                             }
                         }
@@ -219,6 +231,89 @@ class AutomationService : AccessibilityService() {
                 }
             }
             return null
+        }
+
+        // ===== 找图 =====
+
+        /**
+         * 在截图中搜索模板图片
+         * @param templatePath 模板图片文件路径
+         * @param x1, y1, x2, y2 搜索区域
+         * @param threshold 相似度阈值 (0.0~1.0)，默认 0.9
+         * @param step 搜索步长，默认 2（值越大速度越快但可能漏检）
+         * @return 匹配结果 JSON 或 null
+         */
+        fun findImage(templatePath: String, x1: Int, y1: Int, x2: Int, y2: Int, threshold: Double = 0.9, step: Int = 2): String? {
+            val bitmap = cachedScreenshot ?: return null
+            val template = BitmapFactory.decodeFile(templatePath) ?: return null
+
+            val tw = template.width
+            val th = template.height
+            val bw = bitmap.width
+            val bh = bitmap.height
+
+            val startX = maxOf(0, x1)
+            val startY = maxOf(0, y1)
+            val endX = minOf(bw - tw, x2)
+            val endY = minOf(bh - th, y2)
+
+            if (endX <= startX || endY <= startY) {
+                template.recycle()
+                return null
+            }
+
+            val rw = endX - startX + 1
+            val rh = endY - startY + 1
+
+            // 一次性获取所有像素，避免逐位置重复读取
+            val sPixels = IntArray(rw * rh)
+            bitmap.getPixels(sPixels, 0, rw, startX, startY, rw, rh)
+
+            val tPixels = IntArray(tw * th)
+            template.getPixels(tPixels, 0, tw, 0, 0, tw, th)
+
+            val colorTolerance = DEFAULT_COLOR_TOLERANCE
+            val maxMismatch = (tw * th * (1.0 - threshold)).toInt()
+            val totalPixels = tw * th
+
+            var bestX = -1
+            var bestY = -1
+            var bestScore = 0.0
+
+            search@ for (y in 0..(rh - th) step step) {
+                for (x in 0..(rw - tw) step step) {
+                    var match = 0
+                    var mismatch = 0
+
+                    for (ty in 0 until th) {
+                        for (tx in 0 until tw) {
+                            val si = (y + ty) * rw + (x + tx)
+                            val ti = ty * tw + tx
+                            if (colorSimilar(sPixels[si], tPixels[ti], colorTolerance)) {
+                                match++
+                            } else {
+                                mismatch++
+                                if (mismatch > maxMismatch) continue@search
+                            }
+                        }
+                    }
+
+                    val score = match.toDouble() / totalPixels
+                    if (score > bestScore) {
+                        bestScore = score
+                        bestX = startX + x
+                        bestY = startY + y
+                        // 超过阈值且达到高分，提前返回
+                        if (bestScore >= threshold && bestScore > 0.95) break@search
+                    }
+                }
+            }
+
+            template.recycle()
+
+            return if (bestScore >= threshold) {
+                """{"x":$bestX,"y":$bestY,"width":$tw,"height":$th,"similarity":${"%.4f".format(bestScore)}}"""
+            } else null
         }
     }
 

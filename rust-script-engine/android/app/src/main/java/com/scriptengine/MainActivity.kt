@@ -142,7 +142,7 @@ class MainActivity : AppCompatActivity() {
         val mdl = if (modelPath.isNotEmpty()) modelPath else "/sdcard/models/yolov8n.onnx"
 
         val example = """
-// ===== 测试脚本 =====
+// ===== 找色找图测试脚本 =====
 var r = [];
 
 // 1. 截图
@@ -152,15 +152,53 @@ if (screen.error) {
   r.push("截图失败: " + screen.error);
 } else {
   r.push("截图: " + screen.width + "x" + screen.height);
-  r.push("中心色: " + getColor(Math.floor(screen.width/2), Math.floor(screen.height/2)));
+
+  // 2. 取色测试
+  var cx = Math.floor(screen.width / 2);
+  var cy = Math.floor(screen.height / 2);
+  var centerColor = getColor(cx, cy);
+  r.push("中心色: " + centerColor);
+
+  // 3. 找色测试（带容差 20）
+  var colorResult = findColor(centerColor, 0, 0, screen.width, screen.height, 20);
+  if (colorResult !== "null") {
+    var pos = JSON.parse(colorResult);
+    r.push("找色命中: (" + pos.x + ", " + pos.y + ")");
+  } else {
+    r.push("找色: 未找到匹配颜色");
+  }
+
+  // 4. 多点找色测试（带容差 15）
+  var multiResult = findMultiColor(
+    centerColor,
+    '[{"dx":10,"dy":0,"color":"' + centerColor + '"},' +
+    '{"dx":0,"dy":10,"color":"' + centerColor + '"}]',
+    15
+  );
+  if (multiResult !== "null") {
+    var mpos = JSON.parse(multiResult);
+    r.push("多点找色命中: (" + mpos.x + ", " + mpos.y + ")");
+  } else {
+    r.push("多点找色: 未找到匹配");
+  }
 }
 
-// 2. 屏幕尺寸
+// 5. 屏幕尺寸
 var sizeStr = screenSize();
 var size = JSON.parse(sizeStr);
 r.push("屏幕: " + size.width + "x" + size.height);
 
-// 3. YOLO 检测
+// 6. 找图测试（需要模板图片路径）
+var tplPath = "/sdcard/template.png";
+var imgResult = findImage(tplPath, 0, 0, size.width, size.height, 0.9);
+if (imgResult !== "null") {
+  var ipos = JSON.parse(imgResult);
+  r.push("找图命中: (" + ipos.x + ", " + ipos.y + ") 相似度: " + ipos.similarity);
+} else {
+  r.push("找图: 未找到匹配 (请放置模板图片到 " + tplPath + ")");
+}
+
+// 7. YOLO 检测
 var imgPath = "$img";
 var mdlPath = "$mdl";
 var detStr;

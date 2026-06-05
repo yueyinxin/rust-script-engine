@@ -41,6 +41,7 @@ class NativeCallback {
                 "getColor" -> handleGetColor(params)
                 "findColor" -> handleFindColor(params)
                 "findMultiColor" -> handleFindMultiColor(params)
+                "findImage" -> handleFindImage(params)
                 "detect" -> handleDetect(params)
                 "detectFile" -> handleDetectFile(params)
                 "loadImage" -> handleLoadImage(params)
@@ -124,7 +125,8 @@ class NativeCallback {
             json.optInt("x1", 0),
             json.optInt("y1", 0),
             json.optInt("x2", Int.MAX_VALUE),
-            json.optInt("y2", Int.MAX_VALUE)
+            json.optInt("y2", Int.MAX_VALUE),
+            json.optInt("tolerance", 10)
         )
         return result ?: "null"
     }
@@ -133,7 +135,26 @@ class NativeCallback {
         val json = JSONObject(params)
         val result = AutomationService.findMultiColor(
             json.getString("firstColor"),
-            json.getString("colors")
+            json.getString("colors"),
+            json.optInt("tolerance", 10),
+            json.optInt("step", 1)
+        )
+        return result ?: "null"
+    }
+
+    private fun handleFindImage(params: String): String {
+        val json = JSONObject(params)
+        val rawPath = json.optString("path", "")
+        if (rawPath.isEmpty()) return """{"error":"path is required"}"""
+        val resolvedPath = resolvePath(rawPath)
+        val result = AutomationService.findImage(
+            resolvedPath,
+            json.optInt("x1", 0),
+            json.optInt("y1", 0),
+            json.optInt("x2", Int.MAX_VALUE),
+            json.optInt("y2", Int.MAX_VALUE),
+            json.optDouble("threshold", 0.9),
+            json.optInt("step", 2)
         )
         return result ?: "null"
     }
